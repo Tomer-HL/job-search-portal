@@ -640,7 +640,7 @@ function toast(msg, type=''){
 /* ---------- Filters / sort ---------- */
 function applyFilters(){
   let rows = DATA.slice();
-  if (UI.filterArchived === 'active') rows = rows.filter(r => !isArchived(r));
+  if (UI.filterArchived === 'active') rows = rows.filter(r => !isArchived(r) && (UI.filterStatus !== 'all' || (r.status !== 'rejected' && r.status !== 'withdrawn')));
   else if (UI.filterArchived === 'archived') rows = rows.filter(r => isArchived(r));
   if (UI.filterStatus !== 'all') rows = rows.filter(r => r.status === UI.filterStatus);
   const q = (UI.search||'').trim().toLowerCase();
