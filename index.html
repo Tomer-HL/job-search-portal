@@ -437,6 +437,7 @@ const I18N = {
     table: 'טבלה', kanban: 'לוח',
     company: 'חברה', role: 'תפקיד', status: 'סטטוס', method: 'אופן הגשה', location: 'מיקום',
     arrangement: 'מיקום עבודה', applied: 'תאריך הגשה', updated: 'עדכון אחרון', notes: 'הערות', link: 'קישור',
+    archive: 'העבר לארכיון', unarchive: 'הוצא מהארכיון', archivedToast: 'הועבר לארכיון', restoredToast: 'הוצא מהארכיון',
     actions: 'פעולות', edit: 'עריכה', delete: 'מחיקה', save: 'שמירה', cancel: 'ביטול', close: 'סגירה',
     total: 'סה"כ', activeApps: 'פעילות', interviews: 'ראיונות', offers: 'הצעות', rejected: 'נדחו',
     emptyTitle: 'בואו נתחיל!', emptyDesc: 'עוד לא הוספת משרות. לחץ "הוסף משרה" כדי להתחיל לעקוב.',
@@ -541,6 +542,7 @@ const I18N = {
     table: 'Table', kanban: 'Board',
     company: 'Company', role: 'Role', status: 'Status', method: 'Method', location: 'Location',
     arrangement: 'Work mode', applied: 'Applied', updated: 'Updated', notes: 'Notes', link: 'Link',
+    archive: 'Archive', unarchive: 'Restore', archivedToast: 'Archived', restoredToast: 'Restored from archive',
     actions: 'Actions', edit: 'Edit', delete: 'Delete', save: 'Save', cancel: 'Cancel', close: 'Close',
     total: 'Total', activeApps: 'Active', interviews: 'Interviews', offers: 'Offers', rejected: 'Rejected',
     emptyTitle: "Let's get started!", emptyDesc: "You haven't added any jobs yet. Click \"Add Job\" to start tracking.",
@@ -718,6 +720,20 @@ function markDone(id){
   r.log = log; r.updatedAt = today;
   saveData(); toast(t('done'), 'success'); render();
 }
+function toggleArchive(id){
+  const r = DATA.find(d => d.id === id); if (!r) return;
+  const wasArchived = isArchived(r);
+  if (wasArchived){
+    r.archived = false;
+    if (r.status === 'archived') r.status = r.appliedAt ? 'applied' : 'saved';
+  } else {
+    r.archived = true;
+  }
+  r.updatedAt = todayISO();
+  saveData();
+  if (!wasArchived){ UI.pane = 'list'; saveUI(); }
+  toast(t(wasArchived ? 'restoredToast' : 'archivedToast'), 'success'); render();
+}
 function deleteJob(id){
   if (!confirm(t('confirmDelete'))) return;
   DATA = DATA.filter(d => d.id !== id); saveData(); UI.pane = 'list'; saveUI(); toast(t('deleted'), 'success'); render();
@@ -873,6 +889,7 @@ function renderDetail(r){
     <div class="d-actions">
       <button type="button" class="btn small" data-act="edit" data-id="${id}">${t('edit')}</button>
       ${r.link ? `<a class="btn small" href="${escapeHtml(r.link)}" target="_blank" rel="noopener">${t('openLink')}<span class="sr-only"> (${t('newTab')})</span></a>` : ''}
+      <button type="button" class="btn ghost small" data-act="archive" data-id="${id}">${t('archive')}</button>
       <button type="button" class="btn ghost small" data-act="del" data-id="${id}">${t('delete')}</button>
     </div>
     <div class="steps" aria-label="${t('status')}">${steps}</div>
@@ -923,6 +940,7 @@ function renderTable(rows){
         <td class="cell-notes" data-label="${t('notes')}" title="${escapeHtml(r.notes||'')}">${escapeHtml(r.notes||'')}</td>
         <td data-label=""><div class="row-actions">
           <button type="button" class="icon-btn edit-row" data-id="${escapeHtml(r.id)}" aria-label="${t('edit')}: ${escapeHtml(r.company||'')}" title="${t('edit')}">${t('edit')}</button>
+          <button type="button" class="icon-btn arch-row" data-id="${escapeHtml(r.id)}" aria-label="${t(isArchived(r)?'unarchive':'archive')}: ${escapeHtml(r.company||'')}" title="${t(isArchived(r)?'unarchive':'archive')}">${t(isArchived(r)?'unarchive':'archive')}</button>
           <button type="button" class="icon-btn del del-row" data-id="${escapeHtml(r.id)}" aria-label="${t('delete')}: ${escapeHtml(r.company||'')}" title="${t('delete')}">${t('delete')}</button>
         </div></td>
       </tr>`).join('')}
@@ -967,6 +985,7 @@ function attachHandlers(){
     else if (a === 'addnext') openJobModal(id, true);
     else if (a === 'edit') openJobModal(id);
     else if (a === 'del') deleteJob(id);
+    else if (a === 'archive') toggleArchive(id);
     else if (a === 'more'){ UI.moreWeek = !UI.moreWeek; saveUI(); render(); }
   });
   const s = document.getElementById('search');
@@ -993,6 +1012,7 @@ function attachHandlers(){
   const ss = document.getElementById('sortSel'); if (ss) ss.onchange = (e) => { UI.sortBy = e.target.value; UI.sortDir = e.target.value === 'company' ? 'asc' : 'desc'; saveUI(); render(); };
   document.querySelectorAll('.card.edit-row').forEach(c => c.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openJobModal(c.dataset.id); } });
   document.querySelectorAll('.edit-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); openJobModal(b.dataset.id); });
+  document.querySelectorAll('.arch-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); toggleArchive(b.dataset.id); });
   document.querySelectorAll('.del-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); deleteJob(b.dataset.id); });
 }
 
@@ -1083,11 +1103,13 @@ function openJobModal(id, focusNext){
       ${extraFieldsHtml(r)}
     </div>
     <div class="modal-f">
+      ${id ? `<button class="btn ghost" id="f-archive" type="button" style="margin-inline-end:auto">${t(isArchived(r)?'unarchive':'archive')}</button>` : ''}
       <button class="btn ghost" data-close>${t('cancel')}</button>
       <button class="btn primary" id="f-save">${t('save')}</button>
     </div>
   </div>`;
   const bg = openModal(html);
+  const fArch = bg.querySelector('#f-archive'); if (fArch) fArch.onclick = () => { closeModal(); toggleArchive(r.id); };
   if (focusNext){ const nf = bg.querySelector('#f-nextAction'); if (nf) nf.focus(); }
   bg.querySelector('#f-save').onclick = () => {
     const company = bg.querySelector('#f-company').value.trim();
