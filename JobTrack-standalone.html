@@ -174,6 +174,12 @@ tbody tr.archived td{opacity:.8}
 .field input,.field select,.field textarea{width:100%;padding:9px 11px;border:1px solid #738378;border-radius:8px;font:inherit;font-size:15px;background:#fff;color:var(--text)}
 .field textarea{min-height:76px;resize:vertical}
 .field .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ac-wrap{position:relative}
+.ac-list{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:60;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid #738378;border-radius:8px;box-shadow:var(--shadow-lg);max-height:240px;overflow-y:auto}
+.ac-list[hidden]{display:none}
+.ac-list li{padding:9px 11px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;font-size:15px;color:var(--text)}
+.ac-list li small{color:var(--muted);font-size:13px}
+.ac-list li:hover,.ac-list li[aria-selected=true]{background:var(--hover)}
 .field-help{font-size:13px;color:var(--muted);margin-top:4px}
 details.more{margin:6px 0 2px;border:1px solid var(--border);border-radius:8px;padding:2px 12px}
 details.more>summary{cursor:pointer;font-weight:600;padding:10px 0}
@@ -1074,6 +1080,48 @@ function extraFieldsHtml(r){
 }
 function readExtra(bg){ const o = {}; EXTRA_FIELDS.forEach(k => { const el = bg.querySelector('#x-' + k); if (el) o[k] = el.value.trim(); }); return o; }
 
+const CITIES = [['תל אביב-יפו','Tel Aviv-Yafo'],['ירושלים','Jerusalem'],['חיפה','Haifa'],['ראשון לציון','Rishon LeZion'],['פתח תקווה','Petah Tikva'],['אשדוד','Ashdod'],['נתניה','Netanya'],['באר שבע','Beersheba'],['בני ברק','Bnei Brak'],['חולון','Holon'],['רמת גן','Ramat Gan'],['רחובות','Rehovot'],['בת ים','Bat Yam'],['אשקלון','Ashkelon'],['הרצליה','Herzliya'],['כפר סבא','Kfar Saba'],['חדרה','Hadera'],['מודיעין-מכבים-רעות','Modi\'in-Maccabim-Re\'ut'],['לוד','Lod'],['רמלה','Ramla'],['רעננה','Ra\'anana'],['נס ציונה','Ness Ziona'],['הוד השרון','Hod HaSharon'],['גבעתיים','Givatayim'],['קרית גת','Kiryat Gat'],['קרית אונו','Kiryat Ono'],['יבנה','Yavne'],['רמת השרון','Ramat HaSharon'],['נהריה','Nahariya'],['עכו','Acre'],['אילת','Eilat'],['טבריה','Tiberias'],['צפת','Safed'],['עפולה','Afula'],['נצרת','Nazareth'],['נצרת עילית','Nof HaGalil'],['כרמיאל','Karmiel'],['קרית שמונה','Kiryat Shmona'],['קרית מוצקין','Kiryat Motzkin'],['קרית ביאליק','Kiryat Bialik'],['קרית ים','Kiryat Yam'],['קרית אתא','Kiryat Ata'],['טירת כרמל','Tirat Carmel'],['נשר','Nesher'],['יקנעם עילית','Yokneam Illit'],['מגדל העמק','Migdal HaEmek'],['בית שמש','Beit Shemesh'],['מעלה אדומים','Ma\'ale Adumim'],['אריאל','Ariel'],['אלעד','Elad'],['מבשרת ציון','Mevaseret Zion'],['שוהם','Shoham'],['ראש העין','Rosh HaAyin'],['אור יהודה','Or Yehuda'],['יהוד-מונוסון','Yehud-Monosson'],['גני תקווה','Ganei Tikva'],['קדימה-צורן','Kadima-Zoran'],['טירה','Tira'],['טייבה','Taibe'],['כפר יונה','Kfar Yona'],['פרדס חנה-כרכור','Pardes Hanna-Karkur'],['זכרון יעקב','Zichron Yaakov'],['בנימינה','Binyamina'],['קיסריה','Caesarea'],['עתלית','Atlit'],['אור עקיבא','Or Akiva'],['נתיבות','Netivot'],['שדרות','Sderot'],['אופקים','Ofakim'],['דימונה','Dimona'],['ערד','Arad'],['מצפה רמון','Mitzpe Ramon'],['ירוחם','Yeruham'],['להבים','Lehavim'],['עומר','Omer'],['גדרה','Gedera'],['מזכרת בתיה','Mazkeret Batya'],['קרית מלאכי','Kiryat Malakhi'],['יבנה','Yavne'],['באר יעקב','Be\'er Ya\'akov'],['נס הרים','Nes Harim'],['צור הדסה','Tzur Hadassah'],['גבעת שמואל','Givat Shmuel'],['אלפי מנשה','Alfei Menashe'],['מודיעין עילית','Modi\'in Illit'],['ביתר עילית','Beitar Illit'],['קרית ארבע','Kiryat Arba'],['רמת ישי','Ramat Yishai'],['קרית טבעון','Kiryat Tiv\'on'],['יוקנעם','Yokneam'],['מגדל','Migdal'],['שפרעם','Shefa-Amr'],['אום אל-פחם','Umm al-Fahm'],['רהט','Rahat'],['סח\'נין','Sakhnin'],['עראבה','Arraba'],['כפר קאסם','Kafr Qasim'],['קלנסווה','Qalansawe'],['באקה אל-גרבייה','Baqa al-Gharbiyye'],['דאלית אל-כרמל','Daliyat al-Karmel'],['מעלות-תרשיחא','Ma\'alot-Tarshiha'],['שלומי','Shlomi'],['בית שאן','Beit She\'an'],['עמק חפר','Emek Hefer'],['קיבוץ','Kibbutz'],['מושב','Moshav'],['עבודה מרחוק','Remote'],['היברידי','Hybrid']];
+function attachCityAutocomplete(bg){
+  const inp = bg.querySelector('#f-location'), list = bg.querySelector('#city-ac');
+  if (!inp || !list) return;
+  const seen = new Set();
+  const pool = [];
+  CITIES.forEach(c => { if (!seen.has(c[1])){ seen.add(c[1]); pool.push(c); } });
+  DATA.forEach(d => { const l = (d.location||'').trim(); if (l && !seen.has(l)){ seen.add(l); pool.push([l, l]); } });
+  let items = [], idx = -1;
+  const norm = (x) => (x||'').toLowerCase().replace(/[\u0591-\u05C7"'׳״]/g, '').trim();
+  const close = () => { list.hidden = true; idx = -1; inp.setAttribute('aria-expanded', 'false'); };
+  const setIdx = (i) => {
+    idx = i;
+    [...list.children].forEach((li, n) => { li.setAttribute('aria-selected', n === idx ? 'true' : 'false'); if (n === idx) li.scrollIntoView({block:'nearest'}); });
+  };
+  const choose = (i) => { const it = items[i]; if (!it) return; inp.value = it[1]; close(); inp.focus(); };
+  const show = () => {
+    const q = norm(inp.value);
+    const first = [], rest = [];
+    pool.forEach(c => {
+      if (!q){ first.push(c); return; }
+      const h = norm(c[0]), e = norm(c[1]);
+      if (h.startsWith(q) || e.startsWith(q)) first.push(c);
+      else if (h.includes(q) || e.includes(q)) rest.push(c);
+    });
+    items = first.concat(rest).slice(0, 8);
+    if (!items.length || (items.length === 1 && norm(items[0][1]) === q && norm(inp.value) === q)){ close(); return; }
+    list.innerHTML = items.map((c, n) => `<li role="option" id="city-opt-${n}" data-i="${n}" aria-selected="false"><span>${escapeHtml(LANG==='he'?c[0]:c[1])}</span>${c[0]!==c[1] ? `<small>${escapeHtml(LANG==='he'?c[1]:c[0])}</small>` : ''}</li>`).join('');
+    list.hidden = false; inp.setAttribute('aria-expanded', 'true'); idx = -1;
+  };
+  inp.addEventListener('input', show);
+  inp.addEventListener('focus', show);
+  inp.addEventListener('blur', () => setTimeout(close, 120));
+  inp.addEventListener('keydown', (e) => {
+    if (list.hidden){ if (e.key === 'ArrowDown'){ show(); e.preventDefault(); } return; }
+    if (e.key === 'ArrowDown'){ e.preventDefault(); setIdx((idx + 1) % items.length); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); setIdx((idx - 1 + items.length) % items.length); }
+    else if (e.key === 'Enter' && idx >= 0){ e.preventDefault(); e.stopPropagation(); choose(idx); }
+    else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
+  });
+  list.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (li){ e.preventDefault(); choose(+li.dataset.i); } });
+}
 function openJobModal(id, focusNext){
   editingId = id || null;
   const r = id ? DATA.find(d => d.id === id) : { id: uid(), status:'saved', appliedAt: todayISO(), updatedAt: todayISO() };
@@ -1088,7 +1136,7 @@ function openJobModal(id, focusNext){
         <div><label>${t('method')}</label><select id="f-method">${METHODS.map(m=>`<option value="${m.key}" ${r.method===m.key?'selected':''}>${LANG==='he'?m.labelHe:m.labelEn}</option>`).join('')}</select></div>
       </div></div>
       <div class="field"><div class="row">
-        <div><label>${t('location')}</label><input id="f-location" value="${escapeHtml(r.location||'')}" list="city-list"></div>
+        <div><label>${t('location')}</label><div class="ac-wrap"><input id="f-location" value="${escapeHtml(r.location||'')}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city-ac"><ul class="ac-list" id="city-ac" role="listbox" hidden></ul></div></div>
         <div><label>${t('arrangement')}</label><select id="f-arrangement">${ARRANGEMENTS.map(a=>`<option value="${a.key}" ${r.arrangement===a.key?'selected':''}>${LANG==='he'?a.labelHe:a.labelEn}</option>`).join('')}</select></div>
       </div></div>
       <div class="field"><div class="row">
@@ -1109,6 +1157,7 @@ function openJobModal(id, focusNext){
     </div>
   </div>`;
   const bg = openModal(html);
+  attachCityAutocomplete(bg);
   const fArch = bg.querySelector('#f-archive'); if (fArch) fArch.onclick = () => { closeModal(); toggleArchive(r.id); };
   if (focusNext){ const nf = bg.querySelector('#f-nextAction'); if (nf) nf.focus(); }
   bg.querySelector('#f-save').onclick = () => {
