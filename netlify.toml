@@ -2,6 +2,13 @@
 [build]
   publish = "."
 
+# Same-origin Firebase Auth handler: lets Google sign-in (redirect flow) work on mobile / installed PWA.
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://tomer-jobs.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true
+
 # The service worker must always be revalidated so new versions roll out immediately.
 [[headers]]
   for = "/service-worker.js"

@@ -333,9 +333,13 @@ const ACK_KEY     = 'jobtrack-community-privacy-ack-v1';
 const REPO_URL    = 'https://github.com/Tomer-HL/job-search-portal';
 /* Public web config of the shared Firebase project. It is an identifier, not a secret:
    access is enforced by Firestore security rules (firestore.rules) and Auth authorized domains. */
+/* authDomain: on the production host the sign-in handler is served from the SAME origin (Netlify proxies
+   /__/auth/* to Firebase, see netlify.toml). A cross-origin authDomain breaks signInWithRedirect on mobile
+   (installed PWA / iOS Safari), because the browser partitions storage and the sign-in result is lost. */
+const FIREBASE_AUTH_HOST = 'tomer-jobs.netlify.app';
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCxe9Olf5GAOGmHG6kGSHD9SXkgVBPn0fU",
-  authDomain: "tomer-jobs.firebaseapp.com",
+  authDomain: location.hostname === FIREBASE_AUTH_HOST ? FIREBASE_AUTH_HOST : "tomer-jobs.firebaseapp.com",
   projectId: "tomer-jobs",
   storageBucket: "tomer-jobs.firebasestorage.app",
   messagingSenderId: "167082532968",
