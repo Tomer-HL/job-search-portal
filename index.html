@@ -1028,7 +1028,7 @@ function attachHandlers(){
 
 /* ---------- Modal infrastructure ---------- */
 let lastFocus = null;
-function openModal(html){
+function openModal(html, opts){
   const had = document.getElementById('modal-bg');
   closeModal(true);
   if (!had) lastFocus = document.activeElement;
@@ -1049,7 +1049,17 @@ function openModal(html){
     if (n && /^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) && n.id) l.htmlFor = n.id;
   });
   bg.querySelectorAll('.close').forEach(b => b.setAttribute('aria-label', t('close')));
-  bg.addEventListener('click', (e) => { if (e.target === bg) closeModal(); });
+  // Close on backdrop click only when the press AND the release both happened on the backdrop.
+  // Otherwise selecting text in a field and releasing the mouse outside the dialog fires a click on the
+  // backdrop (common ancestor) and wipes the form. Data-entry dialogs (opts.sticky) never close this way.
+  let downOnBg = false;
+  bg.addEventListener('mousedown', (e) => { downOnBg = (e.target === bg); });
+  bg.addEventListener('touchstart', (e) => { downOnBg = (e.target === bg); }, { passive: true });
+  bg.addEventListener('click', (e) => {
+    const ok = downOnBg && e.target === bg;
+    downOnBg = false;
+    if (ok && !(opts && opts.sticky)) closeModal();
+  });
   bg.addEventListener('keydown', (e) => {
     if (e.key === 'Escape'){ e.stopPropagation(); closeModal(); return; }
     if (e.key === 'Tab'){
@@ -1160,7 +1170,7 @@ function openJobModal(id, focusNext){
       <button class="btn primary" id="f-save">${t('save')}</button>
     </div>
   </div>`;
-  const bg = openModal(html);
+  const bg = openModal(html, { sticky: true });
   attachCityAutocomplete(bg);
   const fArch = bg.querySelector('#f-archive'); if (fArch) fArch.onclick = () => { closeModal(); toggleArchive(r.id); };
   if (focusNext){ const nf = bg.querySelector('#f-nextAction'); if (nf) nf.focus(); }
