@@ -111,6 +111,15 @@ button.sync-chip:hover{background:var(--hover)}
 .ev{display:flex;gap:14px;padding:11px 0;border-top:1px solid var(--border);font-size:16px}
 .ev .d{width:52px;flex-shrink:0;color:var(--muted);font-variant-numeric:tabular-nums}
 .d-notes{font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.nt-add{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-bottom:10px}
+.nt-add textarea,.nt-edit textarea{width:100%;min-height:64px;border:1px solid #738378;border-radius:8px;padding:9px 12px;font:inherit;font-size:15px;background:var(--panel);color:var(--text);resize:vertical}
+.nt-row{display:flex;gap:12px;width:100%;text-align:start;padding:10px 8px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:15px;cursor:pointer;border-radius:6px}
+.nt-row:hover,.nt-row:focus-visible{background:rgba(127,150,135,.14)}
+.nt-d{flex:0 0 84px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px;padding-top:2px}
+.nt-t{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.nt-edit{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.nt-edit .nt-acts{display:flex;gap:8px;flex-wrap:wrap}
+.nt-hint,.nt-none{font-size:13px;color:var(--muted);margin:6px 0 0}
 .back-btn{display:none;margin-bottom:12px}
 
 /* Browse views (table / kanban) */
@@ -126,6 +135,7 @@ thead th .sort-arrow{opacity:.5;margin-inline-start:4px;font-size:10px}
 thead th.sorted .sort-arrow{opacity:1;color:var(--primary)}
 tbody td{padding:11px 12px;border-bottom:1px solid #e6ece7;vertical-align:middle;font-size:15px}
 tbody tr:hover{background:#f3f7f4}
+tbody tr.row-click{cursor:pointer}
 tbody tr.archived td{opacity:.8}
 .cell-company{font-weight:700}
 .cell-link a{color:#245a46;text-decoration:none;font-size:14px}
@@ -448,7 +458,7 @@ const I18N = {
     company: 'חברה', role: 'תפקיד', status: 'סטטוס', method: 'אופן הגשה', location: 'מיקום',
     arrangement: 'מיקום עבודה', applied: 'תאריך הגשה', updated: 'עדכון אחרון', notes: 'הערות', link: 'קישור',
     archive: 'העבר לארכיון', unarchive: 'הוצא מהארכיון', archivedToast: 'הועבר לארכיון', restoredToast: 'הוצא מהארכיון',
-    actions: 'פעולות', edit: 'עריכה', delete: 'מחיקה', save: 'שמירה', cancel: 'ביטול', close: 'סגירה',
+    actions: 'פעולות', addNote: 'הוספת הערה', notePh: 'כתוב הערה חדשה…', noteEditHint: 'לחץ על הערה כדי לערוך', noteNone: 'אין הערות עדיין', edit: 'עריכה', delete: 'מחיקה', save: 'שמירה', cancel: 'ביטול', close: 'סגירה',
     total: 'סה"כ', activeApps: 'פעילות', interviews: 'ראיונות', offers: 'הצעות', rejected: 'נדחו',
     emptyTitle: 'בואו נתחיל!', emptyDesc: 'עוד לא הוספת משרות. לחץ "הוסף משרה" כדי להתחיל לעקוב.',
     addFirstJob: 'הוסף משרה ראשונה',
@@ -553,7 +563,7 @@ const I18N = {
     company: 'Company', role: 'Role', status: 'Status', method: 'Method', location: 'Location',
     arrangement: 'Work mode', applied: 'Applied', updated: 'Updated', notes: 'Notes', link: 'Link',
     archive: 'Archive', unarchive: 'Restore', archivedToast: 'Archived', restoredToast: 'Restored from archive',
-    actions: 'Actions', edit: 'Edit', delete: 'Delete', save: 'Save', cancel: 'Cancel', close: 'Close',
+    actions: 'Actions', addNote: 'Add note', notePh: 'Write a new note…', noteEditHint: 'Click a note to edit it', noteNone: 'No notes yet', edit: 'Edit', delete: 'Delete', save: 'Save', cancel: 'Cancel', close: 'Close',
     total: 'Total', activeApps: 'Active', interviews: 'Interviews', offers: 'Offers', rejected: 'Rejected',
     emptyTitle: "Let's get started!", emptyDesc: "You haven't added any jobs yet. Click \"Add Job\" to start tracking.",
     addFirstJob: 'Add first job',
@@ -608,6 +618,41 @@ const daysBetween = (a, b) => { const p = x => { const q = x.split('-').map(Numb
 const isoDay = (v) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(v || ''); return m ? m[1] : ''; };
 const isArchived = (r) => r.archived === true || r.status === 'archived';
 const EXTRA_FIELDS = ['connection','interviewer','interviewRound','nextInterview','prepNotes','resumeVersion','coverLetter','portfolio','salary'];
+function getNotes(r){
+  if (Array.isArray(r.noteLog)) return r.noteLog.map(n => ({ ...n }));
+  return r.notes ? [{ id: uid(), d: isoDay(r.appliedAt) || isoDay(r.updatedAt) || todayISO(), t: r.notes }] : [];
+}
+const joinNotes = (arr) => arr.slice().sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0).map(n => n.t).join(' · ');
+const fmtNoteDate = (d) => { const x = isoDay(d); return x ? x.slice(8, 10) + '.' + x.slice(5, 7) + '.' + x.slice(0, 4) : ''; };
+/* Dated notes editor: list of rows (date + text); click a row to edit/delete it; box at the top adds a new one.
+   `arr` is mutated in place and onChange(arr) is called after each change. Returns { flush } which adds any pending text. */
+function mountNotes(el, arr, onChange){
+  let editing = null;
+  const draw = () => {
+    const rows = arr.slice().sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+    el.innerHTML = `<div class="nt-add"><textarea class="nt-new" aria-label="${t('addNote')}" placeholder="${t('notePh')}"></textarea><button type="button" class="btn small nt-add-btn">${t('addNote')}</button></div>`
+      + (rows.length ? rows.map(n => n.id === editing
+        ? `<div class="nt-edit" data-nid="${escapeHtml(n.id)}"><div class="nt-d">${fmtNoteDate(n.d)}</div><textarea class="nt-ta" aria-label="${t('edit')}">${escapeHtml(n.t)}</textarea><div class="nt-acts"><button type="button" class="btn small primary nt-ok">${t('save')}</button><button type="button" class="btn small ghost nt-cancel">${t('cancel')}</button><button type="button" class="btn small ghost nt-del">${t('delete')}</button></div></div>`
+        : `<button type="button" class="nt-row" data-nid="${escapeHtml(n.id)}" title="${t('edit')}"><span class="nt-d">${fmtNoteDate(n.d)}</span><span class="nt-t">${escapeHtml(n.t)}</span></button>`).join('')
+        + `<p class="nt-hint">${t('noteEditHint')}</p>` : `<p class="nt-none">${t('noteNone')}</p>`);
+    const nta = el.querySelector('.nt-new');
+    const add = () => { const v = nta.value.trim(); if (!v) return false; arr.push({ id: uid(), d: todayISO(), t: v }); onChange(arr); draw(); return true; };
+    el.querySelector('.nt-add-btn').onclick = () => { if (add()) { const n = el.querySelector('.nt-new'); if (n) n.focus(); } };
+    nta.onkeydown = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); add(); } };
+    el.querySelectorAll('.nt-row').forEach(b => b.onclick = () => { editing = b.dataset.nid; draw(); const ta = el.querySelector('.nt-ta'); if (ta) ta.focus(); });
+    const ed = el.querySelector('.nt-edit');
+    if (ed){
+      const n = arr.find(x => x.id === editing);
+      ed.querySelector('.nt-ok').onclick = () => { const v = ed.querySelector('.nt-ta').value.trim(); if (v){ n.t = v; } else { arr.splice(arr.indexOf(n), 1); } editing = null; onChange(arr); draw(); };
+      ed.querySelector('.nt-cancel').onclick = () => { editing = null; draw(); };
+      ed.querySelector('.nt-del').onclick = () => { arr.splice(arr.indexOf(n), 1); editing = null; onChange(arr); draw(); };
+      ed.querySelector('.nt-ta').onkeydown = (e) => { if (e.key === 'Escape'){ e.stopPropagation(); editing = null; draw(); } };
+    }
+    el._add = add;
+  };
+  draw();
+  return { flush: () => { const nta = el.querySelector('.nt-new'); if (nta && nta.value.trim()) el._add(); } };
+}
 function normalizeRecord(r){
   const o = { ...r };
   if (!o.id) o.id = uid();
@@ -906,7 +951,7 @@ function renderDetail(r){
     ${nextBox}
     <div class="d-grid">
       <div><h3 class="d-h">${t('history')}</h3>${ev.slice(0, 8).map(e => `<div class="ev"><div class="d">${fmtDM(e.d)}</div><div>${escapeHtml(e.t)}</div></div>`).join('')}</div>
-      <div><h3 class="d-h">${t('notes')}</h3><div class="d-notes">${escapeHtml(r.notes || '') || '<span class="none-line">—</span>'}</div></div>
+      <div><h3 class="d-h">${t('notes')}</h3><div class="notes-box" data-notes-for="${id}"></div></div>
     </div>`;
 }
 
@@ -939,7 +984,7 @@ function renderTable(rows){
       <th scope="col" style="cursor:default">${t('actions')}</th>
     </tr></thead>
     <tbody>
-      ${rows.map(r => `<tr class="${isArchived(r)?'archived':''}">
+      ${rows.map(r => `<tr class="row-click ${isArchived(r)?'archived':''}" data-id="${escapeHtml(r.id)}">
         <td class="cell-company" data-label="${t('company')}">${escapeHtml(r.company||'')}</td>
         <td data-label="${t('role')}"><span>${escapeHtml(r.jobTitle||'')}${r.link?` <a href="${escapeHtml(r.link)}" target="_blank" rel="noopener" class="cell-link" aria-label="${t('openLink')}: ${escapeHtml(r.company||'')} (${t('newTab')})">↗</a>`:''}</span></td>
         <td data-label="${t('status')}"><span class="pill ${r.status||'saved'}">${statusLabel(r.status)}</span></td>
@@ -1022,6 +1067,15 @@ function attachHandlers(){
   const ss = document.getElementById('sortSel'); if (ss) ss.onchange = (e) => { UI.sortBy = e.target.value; UI.sortDir = e.target.value === 'company' ? 'asc' : 'desc'; saveUI(); render(); };
   document.querySelectorAll('.card.edit-row').forEach(c => c.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openJobModal(c.dataset.id); } });
   document.querySelectorAll('.edit-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); openJobModal(b.dataset.id); });
+  document.querySelectorAll('tbody tr.row-click').forEach(tr => tr.onclick = (e) => { if (e.target.closest('a,button,input,select,textarea')) return; openJobModal(tr.dataset.id); });
+  document.querySelectorAll('[data-notes-for]').forEach(box => {
+    const id = box.dataset.notesFor, rec = DATA.find(d => d.id === id); if (!rec) return;
+    mountNotes(box, getNotes(rec), (arr) => {
+      const i = DATA.findIndex(d => d.id === id); if (i < 0) return;
+      DATA[i] = { ...DATA[i], noteLog: arr.map(n => ({ ...n })), notes: joinNotes(arr), updatedAt: todayISO() };
+      saveData();
+    });
+  });
   document.querySelectorAll('.arch-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); toggleArchive(b.dataset.id); });
   document.querySelectorAll('.del-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); deleteJob(b.dataset.id); });
 }
@@ -1161,7 +1215,7 @@ function openJobModal(id, focusNext){
         <div><label for="f-nextAction">${t('nextStep')}</label><input id="f-nextAction" value="${escapeHtml(r.nextAction||'')}" placeholder="${t('nextStepPh')}"></div>
         <div><label for="f-nextActionAt">${t('nextStepDate')}</label><input id="f-nextActionAt" type="date" value="${escapeHtml(isoDay(r.nextActionAt))}"></div>
       </div></div>
-      <div class="field"><label>${t('notes')}</label><textarea id="f-notes" placeholder="${LANG==='he'?'תרשום פרטים, שמות מראיינים, רשמים…':'Notes, interviewers, impressions…'}">${escapeHtml(r.notes||'')}</textarea></div>
+      <div class="field"><label>${t('notes')}</label><div id="f-notes-box"></div></div>
       ${extraFieldsHtml(r)}
     </div>
     <div class="modal-f">
@@ -1172,6 +1226,8 @@ function openJobModal(id, focusNext){
   </div>`;
   const bg = openModal(html, { sticky: true });
   attachCityAutocomplete(bg);
+  const workNotes = getNotes(r);
+  const notesCtl = mountNotes(bg.querySelector('#f-notes-box'), workNotes, () => {});
   const fArch = bg.querySelector('#f-archive'); if (fArch) fArch.onclick = () => { closeModal(); toggleArchive(r.id); };
   if (focusNext){ const nf = bg.querySelector('#f-nextAction'); if (nf) nf.focus(); }
   bg.querySelector('#f-save').onclick = () => {
@@ -1179,6 +1235,7 @@ function openJobModal(id, focusNext){
     const jobTitle = bg.querySelector('#f-jobTitle').value.trim();
     if (!company){ toast(t('requiredCompany'), 'error'); return; }
     if (!jobTitle){ toast(t('requiredRole'), 'error'); return; }
+    notesCtl.flush();
     const prev = DATA.find(d => d.id === r.id);
     const newStatus = bg.querySelector('#f-status').value;
     const log = ((prev && prev.log) || []).slice(-29);
@@ -1194,7 +1251,8 @@ function openJobModal(id, focusNext){
       arrangement: bg.querySelector('#f-arrangement').value,
       appliedAt: bg.querySelector('#f-appliedAt').value,
       link: bg.querySelector('#f-link').value.trim(),
-      notes: bg.querySelector('#f-notes').value,
+      noteLog: workNotes,
+      notes: joinNotes(workNotes),
       ...readExtra(bg),
       updatedAt: todayISO(),
     };
