@@ -412,7 +412,7 @@ const I18N = {
     connection: "איש קשר / הפניה",
     interviewer: "מראיין/ת",
     interviewRound: "שלב ראיון",
-    nextInterview: "ראיון הבא",
+    nextInterview: "ראיון הבא", nextInterviewTime: "שעת הראיון",
     prepNotes: "הערות הכנה",
     resumeVersion: "גרסת קורות חיים",
     coverLetter: "מכתב מקדים",
@@ -517,7 +517,7 @@ const I18N = {
     connection: "Contact / referral",
     interviewer: "Interviewer",
     interviewRound: "Interview round",
-    nextInterview: "Next interview",
+    nextInterview: "Next interview", nextInterviewTime: "Interview time",
     prepNotes: "Prep notes",
     resumeVersion: "Resume version",
     coverLetter: "Cover letter",
@@ -1143,9 +1143,9 @@ function extraFieldsHtml(r){
   const rows = EXTRA_FIELDS.map(k => {
     if (k === 'prepNotes') return `<div class="field"><label>${t(k)}</label><textarea id="x-${k}">${escapeHtml(r[k]||'')}</textarea></div>`;
     if (k === 'nextInterview') {
-      // Date picker like the "מועד" field. Keep any existing time (HH:MM) in data-time so it is not lost on save.
+      // Date + time pickers, like the "מועד" field. Interview time is stored as part of the same value (YYYY-MM-DDTHH:MM).
       const time = /T(\d{2}:\d{2})/.exec(r[k] || '');
-      return `<div class="field"><label for="x-${k}">${t(k)}</label><input id="x-${k}" type="date" value="${escapeHtml(isoDay(r[k]))}" data-time="${time ? time[1] : ''}"></div>`;
+      return `<div class="field"><label for="x-${k}">${t(k)}</label><div class="row"><input id="x-${k}" type="date" value="${escapeHtml(isoDay(r[k]))}"><input id="x-${k}Time" type="time" aria-label="${t(k + 'Time')}" value="${time ? time[1] : ''}"></div></div>`;
     }
     return `<div class="field"><label>${t(k)}</label><input id="x-${k}" value="${escapeHtml(r[k]||'')}"></div>`;
   }).join('');
@@ -1158,7 +1158,8 @@ function readExtra(bg){
     const el = bg.querySelector('#x-' + k);
     if (!el) return;
     if (k === 'nextInterview') {
-      const time = el.dataset.time;
+      const timeEl = bg.querySelector('#x-nextInterviewTime');
+      const time = timeEl ? timeEl.value : '';
       o[k] = el.value ? el.value + (time ? 'T' + time : '') : '';
       return;
     }
