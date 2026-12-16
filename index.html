@@ -714,6 +714,7 @@ function getStats(){
   return {
     total: DATA.length,
     active: active.length,
+    open: DATA.filter(r => !isArchived(r) && r.status !== 'rejected' && r.status !== 'withdrawn').length,
     interviews: active.filter(r => r.status === 'interview' || r.status === 'phone-screen').length,
     offers: active.filter(r => r.status === 'offer').length,
     rejected: active.filter(r => r.status === 'rejected').length,
@@ -819,8 +820,8 @@ function render(){
   const chip = syncChipInfo();
   const views = [['today', t('viewToday')], ['table', t('table')], ['kanban', t('kanban')]];
   const summary = LANG === 'he'
-    ? `${stats.total} משרות · ${stats.interviews} בראיונות · ${stats.offers} הצעות`
-    : `${stats.total} jobs · ${stats.interviews} interviewing · ${stats.offers} offers`;
+    ? `${stats.total} משרות · ${stats.open} פעילות · ${stats.interviews} בראיונות · ${stats.offers} הצעות`
+    : `${stats.total} jobs · ${stats.open} active · ${stats.interviews} interviewing · ${stats.offers} offers`;
   app.innerHTML = `
     <a class="skip-link" href="#main">${t('skipToContent')}</a>
     <header class="topbar" role="banner">
