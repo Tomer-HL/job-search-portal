@@ -1140,13 +1140,32 @@ function closeModal(silent){
 /* ---------- Job add/edit ---------- */
 
 function extraFieldsHtml(r){
-  const rows = EXTRA_FIELDS.map(k => k === 'prepNotes'
-    ? `<div class="field"><label>${t(k)}</label><textarea id="x-${k}">${escapeHtml(r[k]||'')}</textarea></div>`
-    : `<div class="field"><label>${t(k)}</label><input id="x-${k}" value="${escapeHtml(r[k]||'')}"></div>`).join('');
+  const rows = EXTRA_FIELDS.map(k => {
+    if (k === 'prepNotes') return `<div class="field"><label>${t(k)}</label><textarea id="x-${k}">${escapeHtml(r[k]||'')}</textarea></div>`;
+    if (k === 'nextInterview') {
+      // Date picker like the "מועד" field. Keep any existing time (HH:MM) in data-time so it is not lost on save.
+      const time = /T(\d{2}:\d{2})/.exec(r[k] || '');
+      return `<div class="field"><label for="x-${k}">${t(k)}</label><input id="x-${k}" type="date" value="${escapeHtml(isoDay(r[k]))}" data-time="${time ? time[1] : ''}"></div>`;
+    }
+    return `<div class="field"><label>${t(k)}</label><input id="x-${k}" value="${escapeHtml(r[k]||'')}"></div>`;
+  }).join('');
   const open = EXTRA_FIELDS.some(k => r[k]) ? ' open' : '';
   return `<details class="more"${open}><summary>${t('moreDetails')}</summary>${rows}</details>`;
 }
-function readExtra(bg){ const o = {}; EXTRA_FIELDS.forEach(k => { const el = bg.querySelector('#x-' + k); if (el) o[k] = el.value.trim(); }); return o; }
+function readExtra(bg){
+  const o = {};
+  EXTRA_FIELDS.forEach(k => {
+    const el = bg.querySelector('#x-' + k);
+    if (!el) return;
+    if (k === 'nextInterview') {
+      const time = el.dataset.time;
+      o[k] = el.value ? el.value + (time ? 'T' + time : '') : '';
+      return;
+    }
+    o[k] = el.value.trim();
+  });
+  return o;
+}
 
 const CITIES = [['תל אביב-יפו','Tel Aviv-Yafo'],['ירושלים','Jerusalem'],['חיפה','Haifa'],['ראשון לציון','Rishon LeZion'],['פתח תקווה','Petah Tikva'],['אשדוד','Ashdod'],['נתניה','Netanya'],['באר שבע','Beersheba'],['בני ברק','Bnei Brak'],['חולון','Holon'],['רמת גן','Ramat Gan'],['רחובות','Rehovot'],['בת ים','Bat Yam'],['אשקלון','Ashkelon'],['הרצליה','Herzliya'],['כפר סבא','Kfar Saba'],['חדרה','Hadera'],['מודיעין-מכבים-רעות','Modi\'in-Maccabim-Re\'ut'],['לוד','Lod'],['רמלה','Ramla'],['רעננה','Ra\'anana'],['נס ציונה','Ness Ziona'],['הוד השרון','Hod HaSharon'],['גבעתיים','Givatayim'],['קרית גת','Kiryat Gat'],['קרית אונו','Kiryat Ono'],['יבנה','Yavne'],['רמת השרון','Ramat HaSharon'],['נהריה','Nahariya'],['עכו','Acre'],['אילת','Eilat'],['טבריה','Tiberias'],['צפת','Safed'],['עפולה','Afula'],['נצרת','Nazareth'],['נצרת עילית','Nof HaGalil'],['כרמיאל','Karmiel'],['קרית שמונה','Kiryat Shmona'],['קרית מוצקין','Kiryat Motzkin'],['קרית ביאליק','Kiryat Bialik'],['קרית ים','Kiryat Yam'],['קרית אתא','Kiryat Ata'],['טירת כרמל','Tirat Carmel'],['נשר','Nesher'],['יקנעם עילית','Yokneam Illit'],['מגדל העמק','Migdal HaEmek'],['בית שמש','Beit Shemesh'],['מעלה אדומים','Ma\'ale Adumim'],['אריאל','Ariel'],['אלעד','Elad'],['מבשרת ציון','Mevaseret Zion'],['שוהם','Shoham'],['ראש העין','Rosh HaAyin'],['אור יהודה','Or Yehuda'],['יהוד-מונוסון','Yehud-Monosson'],['גני תקווה','Ganei Tikva'],['קדימה-צורן','Kadima-Zoran'],['טירה','Tira'],['טייבה','Taibe'],['כפר יונה','Kfar Yona'],['פרדס חנה-כרכור','Pardes Hanna-Karkur'],['זכרון יעקב','Zichron Yaakov'],['בנימינה','Binyamina'],['קיסריה','Caesarea'],['עתלית','Atlit'],['אור עקיבא','Or Akiva'],['נתיבות','Netivot'],['שדרות','Sderot'],['אופקים','Ofakim'],['דימונה','Dimona'],['ערד','Arad'],['מצפה רמון','Mitzpe Ramon'],['ירוחם','Yeruham'],['להבים','Lehavim'],['עומר','Omer'],['גדרה','Gedera'],['מזכרת בתיה','Mazkeret Batya'],['קרית מלאכי','Kiryat Malakhi'],['יבנה','Yavne'],['באר יעקב','Be\'er Ya\'akov'],['נס הרים','Nes Harim'],['צור הדסה','Tzur Hadassah'],['גבעת שמואל','Givat Shmuel'],['אלפי מנשה','Alfei Menashe'],['מודיעין עילית','Modi\'in Illit'],['ביתר עילית','Beitar Illit'],['קרית ארבע','Kiryat Arba'],['רמת ישי','Ramat Yishai'],['קרית טבעון','Kiryat Tiv\'on'],['יוקנעם','Yokneam'],['מגדל','Migdal'],['שפרעם','Shefa-Amr'],['אום אל-פחם','Umm al-Fahm'],['רהט','Rahat'],['סח\'נין','Sakhnin'],['עראבה','Arraba'],['כפר קאסם','Kafr Qasim'],['קלנסווה','Qalansawe'],['באקה אל-גרבייה','Baqa al-Gharbiyye'],['דאלית אל-כרמל','Daliyat al-Karmel'],['מעלות-תרשיחא','Ma\'alot-Tarshiha'],['שלומי','Shlomi'],['בית שאן','Beit She\'an'],['עמק חפר','Emek Hefer'],['קיבוץ','Kibbutz'],['מושב','Moshav'],['עבודה מרחוק','Remote'],['היברידי','Hybrid']];
 function attachCityAutocomplete(bg){
